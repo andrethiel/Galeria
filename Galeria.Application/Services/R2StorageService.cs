@@ -39,6 +39,18 @@ namespace Galeria.Application.Services
             await _s3Client.DeleteObjectAsync(request);
         }
 
+        public async Task DownloadAsync(string caminho, Stream destino, CancellationToken cancellationToken = default)
+        {
+            var request = new GetObjectRequest
+            {
+                BucketName = _settings.BucketName,
+                Key = caminho
+            };
+
+            using var response = await _s3Client.GetObjectAsync(request, cancellationToken);
+            await response.ResponseStream.CopyToAsync(destino, cancellationToken);
+        }
+
         public async Task<R2UploadResult> UploadAsync(IFormFile arquivo, string pasta)
         {
             if (arquivo == null || arquivo.Length == 0)
@@ -50,8 +62,8 @@ namespace Galeria.Application.Services
             if (!extensoesPermitidas.Contains(extensao))
                 throw new Exception("Formato de imagem não suportado.");
 
-            if (arquivo.Length > 20 * 1024 * 1024)
-                throw new ArgumentException("Arquivo excede 20 MB.");
+            if (arquivo.Length > 25 * 1024 * 1024)
+                throw new ArgumentException("Arquivo excede 25 MB.");
 
             var contentType = extensao switch
             {

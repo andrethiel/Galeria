@@ -104,5 +104,7 @@ namespace Galeria.Infrastructure.Repository
 
         public async Task<TEntity?> ObterPorId(int id, Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>> include = null) =>
             await CriarQuery(include).FirstOrDefaultAsync(x => x.Id == id);
+
+        public void Remover(TEntity model) => _DbSet.Remove(model);
     }
 }

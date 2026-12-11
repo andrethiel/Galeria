@@ -44,6 +44,13 @@ img {
   width: 100%;
   object-fit: cover;
 }
+.gallery-photo-viewer {
+  width: auto;
+  height: auto;
+  max-width: calc(100vw - 48px);
+  max-height: 90vh;
+  object-fit: contain;
+}
 a {
   color: inherit;
   text-decoration: none;

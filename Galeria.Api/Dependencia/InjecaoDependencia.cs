@@ -20,7 +20,9 @@ namespace Galeria.Api.Dependencia
 #endif
             });
 
+            services.AddSingleton<IWhatsAppServices, WhatsAppServices>();
             services.AddScoped(typeof(IRepositoryBase<>), typeof(RepositoryBase<>));
+            services.AddScoped<IR2StorageService, R2StorageService>(); ;
             services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<DataContext>());
             services.AddScoped<IClienteRepository, ClienteRepository>();
             services.AddScoped<IClienteServices, ClienteServices>();
@@ -30,6 +32,8 @@ namespace Galeria.Api.Dependencia
             services.AddScoped<ISecaoServices, SecaoServices>();
             services.AddScoped<IGaleriaImagemServices, GaleriaImagemServices>();
             services.AddScoped<IGaleriaImagemRepository, GaleriaImagemRepository>();
+            services.AddScoped<IConfiguracaoEmailServices, ConfiguracaoEmailServices>();
+            services.AddScoped<IConfiguracaoEmailRepository, ConfiguracaoEmailRepository>();
         }
     }
 }

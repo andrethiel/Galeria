@@ -14,6 +14,7 @@ namespace Galeria.Domain.Interfaces
         Task<List<TEntity>> InserirRange(List<TEntity> model);
         Task<TEntity?> Editar(TEntity model);
         Task<TEntity?> Deletar(TEntity model);
+        void Remover(TEntity model);
         Task<List<TEntity>> Listar(Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>> include = null, int page = 0, int pageSize = 0);
         Task<List<TEntity>> ListarPorId(int id, Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>> include = null);
         Task<TEntity?> ObterPorId(int id, Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>> include = null);

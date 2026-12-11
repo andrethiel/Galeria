@@ -5,10 +5,12 @@ using Galeria.Api.Extensions;
 using Galeria.Application.DTOs;
 using Galeria.Application.Interfaces;
 using Galeria.Application.Services;
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
+using System.Reflection;
 using System.Threading.RateLimiting;
+using WhatsAppDotnet;
+using WhatsAppDotnet.Utilities;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,7 +44,23 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
     );
 });
 
-builder.Services.AddScoped<IR2StorageService, R2StorageService>();
+var options = new WhatsAppClientOptions
+{
+    SessionName = "api_session",
+    SessionPath = "./sessions",
+    QrMaxRetries = 5
+};
+options.PlaywrightOptions.Headless = true;
+
+builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(sp => new WhatsAppClient(sp.GetRequiredService<WhatsAppClientOptions>()));
+
+// Registra a MESMA instância como interface e como hosted service
+builder.Services.AddSingleton<WhatsAppServices>();
+builder.Services.AddSingleton<IWhatsAppServices>(sp => sp.GetRequiredService<WhatsAppServices>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WhatsAppServices>());
+
+
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();

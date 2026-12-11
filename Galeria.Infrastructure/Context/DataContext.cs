@@ -48,6 +48,7 @@ namespace Galeria.Infrastructure.Context
         public DbSet<Domain.Models.Galeria> Galeria { get; set; }
         public DbSet<GaleriaSecao> GaleriaSecao { get; set; }
         public DbSet<GaleriaImagem> GaleriaImagem { get; set; }
+        public DbSet<EmailConfiguracao> EmailConfiguracao { get; set; }
 
 
         public async Task BeginTransactionAsync()

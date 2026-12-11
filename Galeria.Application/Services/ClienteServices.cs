@@ -18,6 +18,7 @@ namespace Galeria.Application.Services
         IClienteRepository _clienteRepository,
         IGaleriaRepository _galeriaRepository,
         IGaleriaSecaoRepository _galeriaSecaoRepository,
+        IConfiguracaoEmailServices _configuracaoEmailServices,
         IUnitOfWork _unitOfWork) : IClienteServices
     {
         public async Task<ClienteResponse> InserirCliente(ClienteCreateRequest model)
@@ -29,7 +30,7 @@ namespace Galeria.Application.Services
                 throw new ServicesException("Cliente já cadastrado.");
             }
 
-            var clienteModel = Cliente.Criar(model.Nome, model.Email, model.Telefone);
+            var clienteModel = Cliente.Criar(model.Nome, model.Email, model.Telefone, model.TipoEnsaio);
 
             var insertedCliente = await _clienteRepository.InserirCliente(clienteModel);
             return MapResponse(insertedCliente);
@@ -37,23 +38,32 @@ namespace Galeria.Application.Services
 
         public async Task<ClienteGaleriaSessaoResponse> InserirClienteComGaleria(ClienteGaleriaCreateRequest model)
         {
-            var clienteExistente = await _clienteRepository.FiltrarCliente(c => c.Email == model.Email);
+            var clienteExistente = (await _clienteRepository.FiltrarCliente(c => c.Email == model.Email))
+                .FirstOrDefault();
 
-            if (clienteExistente.Any())
+            if (clienteExistente != null && model.Reaproveitar != true)
             {
                 throw new ServicesException("Cliente já cadastrado.");
             }
+
+            if (clienteExistente == null && model.Reaproveitar == true)
+                throw new ServicesException("Cliente para reaproveitamento não encontrado.");
+
 
             await _unitOfWork.BeginTransactionAsync();
 
             try
             {
-                var cliente = Cliente.Criar(model.Nome, model.Email, model.Telefone);
-                var insertedCliente = _clienteRepository.AdicionarCliente(cliente);
-                await _unitOfWork.SaveChangesAsync();
+                var cliente = clienteExistente;
+                if (cliente == null)
+                {
+                    cliente = Cliente.Criar(model.Nome, model.Email, model.Telefone, model.TipoEnsaio);
+                    cliente = _clienteRepository.AdicionarCliente(cliente);
+                    await _unitOfWork.SaveChangesAsync();
+                }
 
                 var galeria = Domain.Models.Galeria.Criar(
-                    insertedCliente.Id,
+                    cliente.Id,
                     null,
                     StatusGaleria.Rascunho,
                     GeradorSeguranca.GerarSenha(),

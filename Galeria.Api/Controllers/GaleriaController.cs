@@ -3,6 +3,7 @@ using Galeria.Application.DTOs.Request;
 using Galeria.Application.DTOs.Request.Create;
 using Galeria.Application.DTOs.Request.Edit;
 using Galeria.Application.Interfaces;
+using Galeria.Domain.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +12,8 @@ namespace Galeria.Api.Controllers
     [ApiController]
     public class GaleriaController(IGaleriaServices _galeriaServices) : ControllerBase
     {
+        private static readonly SemaphoreSlim _zipSemaphore = new(1, 1);
+
         [HttpPost]
         [Route("/CadastrarGaleria")]
         public async Task<IActionResult> CadastrarGaleria([FromBody] GaleriaCreateRequest galeria)
@@ -36,7 +39,7 @@ namespace Galeria.Api.Controllers
         }
 
         [HttpGet]
-        [Route("Galerias")]
+        [Route("/Galerias")]
         public async Task<IActionResult> ListarGalerias([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
             var galerias = await _galeriaServices.ListarGalerias(page, pageSize);
@@ -44,7 +47,7 @@ namespace Galeria.Api.Controllers
         }
 
         [HttpGet]
-        [Route("Galerias/{id:int}")]
+        [Route("/Galerias/{id:int}")]
         public async Task<IActionResult> ObterGaleria(int id)
         {
             var galeria = await _galeriaServices.ObterGaleria(id);
@@ -73,6 +76,37 @@ namespace Galeria.Api.Controllers
         {
             var galeria = await _galeriaServices.GaleriaCliente(senha, token);
             return Ok(BaseResponseFactory.Success(galeria));
+        }
+
+        [HttpGet]
+        [Route("/Download/{senha}/{token}")]
+        public async Task<IActionResult> Download(string senha, string token, int idGaleria)
+        {
+            await _zipSemaphore.WaitAsync(HttpContext.RequestAborted);
+
+            try
+            {
+                Response.ContentType = "application/zip";
+
+                Response.Headers.Append(
+                    "Content-Disposition",
+                    $"attachment; filename=\"galeria-{idGaleria}.zip\""
+                );
+
+                await _galeriaServices.GerarZipGaleria(
+                    senha,
+                    token,
+                    idGaleria,
+                    Response.Body,
+                    HttpContext.RequestAborted);
+
+                return new EmptyResult();
+            }
+            finally
+            {
+                _zipSemaphore.Release();
+            }
+
         }
     }
 }

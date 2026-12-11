@@ -16,6 +16,10 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/pages/new-galeria/new-galeria').then((m) => m.NewGaleria),
       },
+      {
+        path: 'whatsapp',
+        loadComponent: () => import('./features/pages/whats/whats').then((m) => m.WhatsComponent),
+      },
     ],
   },
 ];

@@ -17,16 +17,17 @@ namespace Galeria.Domain.Models
         {
         }
 
-        private Cliente(string nome, string email, string telefone)
+        public static Cliente Criar(string nome, string email, string telefone, int tipoEvento)
         {
-            Guid = Guid.NewGuid();
-            DataCriacao = DateTime.Now;
-            AtualizarDados(nome, email, telefone);
-        }
+            var cliente = new Cliente
+            {
+                Nome = nome,
+                Email = email,
+                Telefone = telefone,
+                TipoEnsaio = (TipoEnsaio)tipoEvento,
+            };
 
-        public static Cliente Criar(string nome, string email, string telefone)
-        {
-            return new Cliente(nome, email, telefone);
+            return cliente;
         }
 
         public void Atualizar(string nome, string email, string telefone)

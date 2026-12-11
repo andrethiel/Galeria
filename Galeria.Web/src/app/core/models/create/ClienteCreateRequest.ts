@@ -3,4 +3,5 @@ export interface ClienteCreateRequest {
   email: string | null;
   telefone: string | null;
   tipoEnsaio: number | null;
+  reaproveitar: boolean | null;
 }

@@ -68,6 +68,7 @@ export class Dashboard implements OnInit {
       email: this.fb.control<string | null>(null, [Validators.required, Validators.email]),
       telefone: this.fb.control<string | null>(null),
       tipoEnsaio: this.fb.control<number | null>(null, Validators.required),
+      reaproveitar: this.fb.control<boolean | null>(null),
     });
 
     this.formFiltrar = this.fb.group<FormModel<GaleriaRequest>>({
@@ -179,22 +180,66 @@ export class Dashboard implements OnInit {
     }
     const form = this.clienteForm.getRawValue();
     this.clientModalOpen = false;
-    this.clientService.inserirClienteComGaleria(form).subscribe({
+    this.salvarClienteComGaleria(form);
+  }
+
+  private salvarClienteComGaleria(dados: ClienteCreateRequest): void {
+    this.clientService.inserirClienteComGaleria(dados).subscribe({
       next: (response) => {
-        this.responseHandler.handle(response, (dados) => {
-          this.alert.sucesso('Cliente salvo com sucesso!');
-          this.clienteState.atualizar(dados.cliente);
-          this.galeriaState.atualizar(dados.galeria);
-          this.galeriaSecaoState.atualizar(dados.galeriaSecao);
-          this.sessionStorage.salvarClienteGaleria(dados);
-          void this.router.navigate(['/new']);
-        });
+        this.responseHandler.handle(
+          response,
+          (resultado) => {
+            this.alert.sucesso('Cliente salvo com sucesso!');
+            this.clienteState.atualizar(resultado.cliente);
+            this.galeriaState.atualizar(resultado.galeria);
+            this.galeriaSecaoState.atualizar(resultado.galeriaSecao);
+            this.sessionStorage.salvarClienteGaleria(resultado);
+            void this.router.navigate(['/new']);
+          },
+          (falha) => {
+            if (this.confirmarReaproveitamentoSeDuplicado(falha.message, dados)) return;
+
+            this.alert.erro(falha.message);
+            this.clientModalOpen = true;
+          },
+        );
       },
       error: (error) => {
+        const mensagem = error?.error?.message ?? error?.message;
+        if (this.confirmarReaproveitamentoSeDuplicado(mensagem, dados)) return;
+
         this.responseHandler.handleErro(error);
         this.clientModalOpen = true;
       },
     });
+  }
+
+  private confirmarReaproveitamentoSeDuplicado(
+    mensagem: string | null | undefined,
+    dados: ClienteCreateRequest,
+  ): boolean {
+    const mensagemNormalizada = mensagem
+      ?.normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .replace(/[.!?]+$/, '')
+      .toLowerCase();
+
+    if (mensagemNormalizada !== 'cliente ja cadastrado' || dados.reaproveitar === true) {
+      return false;
+    }
+
+    this.alert
+      .confirmacao('Cliente já cadastrado', 'Deseja reaproveitar o cliente cadastrado?')
+      .then((resultado) => {
+        if (resultado.isConfirmed) {
+          this.salvarClienteComGaleria({ ...dados, reaproveitar: true });
+        } else {
+          this.clientModalOpen = true;
+        }
+      });
+
+    return true;
   }
 
   private logErrosFormulario() {

@@ -10,5 +10,6 @@ namespace Galeria.Application.Interfaces
     {
         Task<R2UploadResult> UploadAsync(IFormFile arquivo, string pasta);
         Task DeleteAsync(string nomeArquivo);
+        Task DownloadAsync(string caminho, Stream destino, CancellationToken cancellationToken = default);
     }
 }

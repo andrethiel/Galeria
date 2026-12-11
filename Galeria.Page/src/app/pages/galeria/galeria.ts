@@ -33,7 +33,6 @@ export class Galeria {
   }
 
   protected selectPhoto(photo: GaleriaImagem): void {
-    this.featuredImage.set(photo);
     this.selectedPhoto.set(photo);
   }
 

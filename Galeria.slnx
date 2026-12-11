@@ -3,4 +3,5 @@
   <Project Path="Galeria.Application/Galeria.Application.csproj" Id="9fdfbfc6-7adb-4525-bd20-c0d72567923c" />
   <Project Path="Galeria.Domain/Galeria.Domain.csproj" Id="818ae7d3-c631-4848-ae41-b0f3088e76c4" />
   <Project Path="Galeria.Infrastructure/Galeria.Infrastructure.csproj" Id="660b65f4-ee7a-4cee-8458-48b91859ba13" />
+  <Project Path="Galeria.Worker/Galeria.Worker.csproj" Id="1df999d5-1e4f-4797-afb2-32d39e787586" />
 </Solution>

@@ -17,6 +17,8 @@ using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.Drawing.Printing;
+using System.IO.Compression;
+using System.Linq.Dynamic.Core.Tokenizer;
 using System.Text;
 
 namespace Galeria.Application.Services
@@ -24,7 +26,7 @@ namespace Galeria.Application.Services
     public class GaleriaServices(
         IGaleriaRepository _galeriaRepository,
         IOptions<CloudflareR2Settings> settings,
-        IR2StorageService _r2StorageService) : IGaleriaServices
+        IR2StorageService _r2StorageService, IConfiguracaoEmailServices _configuracaoEmailServices) : IGaleriaServices
     {
         public async Task<GaleriaResponse> CadastroGaleria(GaleriaCreateRequest model)
         {
@@ -48,10 +50,10 @@ namespace Galeria.Application.Services
             if (galeria == null)
                 throw new ServicesException("Galeria não encontrada");
 
-            if (galeria.Status == Domain.Enums.StatusGaleria.Publicada)
+            if (galeria.Status == StatusGaleria.Publicada)
                 throw new ServicesException("Galeria já publicada");
 
-            galeria.Atualizar(model.Id, SlugHelper.Gerar($"{galeria.Cliente.Nome}-{galeria.Cliente.TipoEnsaio.ToString()}"), galeria.Status, Convert.ToDateTime(model.DataPublicacao), Convert.ToDateTime(model.DataExpiracao));
+            galeria.Atualizar(galeria.ClienteId, SlugHelper.Gerar($"{galeria.Cliente.Nome}-{galeria.Cliente.TipoEnsaio.ToString()}"), galeria.Status, Convert.ToDateTime(model.DataPublicacao), Convert.ToDateTime(model.DataExpiracao));
 
             var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
 
@@ -68,9 +70,14 @@ namespace Galeria.Application.Services
             if (galeria.Slug == null)
                 throw new ServicesException("Galeria sem nome");
 
+            if (galeria.Status == StatusGaleria.Publicada)
+                throw new ServicesException("Galeria já publicada");
+
             galeria.PublicarGaleria(idGaleria);
 
             var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
+
+            await _configuracaoEmailServices.EnviarEmailGaleiraPronta(galeria.Cliente.Email, $"https://www.studiolizandrathiel.com.br/{galeria.SenhaHash}/{galeria.Token}");
 
             return MapResponse(galeriaEntity);
         }
@@ -199,7 +206,7 @@ namespace Galeria.Application.Services
 
         public async Task<GaleriaCliente> GaleriaCliente(string senha, string token)
         {
-            var galerias = await _galeriaRepository.FiltrarGalerias(x => x.SenhaHash == senha && x.Token == token, y => y.Include(x => x.GaleriaSecao).ThenInclude(x => x.GaleriaImagem));
+            var galerias = await _galeriaRepository.FiltrarGalerias(x => x.SenhaHash == senha && x.Token == token && x.Status == StatusGaleria.Publicada, y => y.Include(x => x.GaleriaSecao).ThenInclude(x => x.GaleriaImagem));
 
             if (!galerias.Any())
                 throw new ServicesException("Galeria não encontrada");
@@ -216,6 +223,70 @@ namespace Galeria.Application.Services
                     }).ToList() ?? new List<GaleriaClienteImagemResponse>()
                 }).ToList() ?? new List<GaleriaClienteSecaoResponse>()
             }).FirstOrDefault();
+        }
+        public async Task GerarZipGaleria(string senha, string token, int idGaleria, Stream outputStream, CancellationToken cancellationToken)
+        {
+            var galerias = await _galeriaRepository.FiltrarGalerias(x => x.Id == idGaleria &&
+            x.SenhaHash == senha && 
+            x.Token == token, 
+            y => y.Include(x => x.GaleriaSecao).ThenInclude(x => x.GaleriaImagem));
+
+            if (!galerias.Any())
+                throw new ServicesException("Galeria não encontrada");
+
+            var imagens = galerias
+                .SelectMany(x => x.GaleriaSecao ?? new List<GaleriaSecao>())
+                .SelectMany(secao => secao.GaleriaImagem ?? new List<GaleriaImagem>())
+                .Where(imagem => !string.IsNullOrWhiteSpace(imagem.NomeArquivo))
+                .ToList();
+
+            var caminhoZipTemporario = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.zip");
+            try
+            {
+                await using (var arquivoZip = new FileStream(
+                    caminhoZipTemporario,
+                    FileMode.CreateNew,
+                    FileAccess.ReadWrite,
+                    FileShare.None,
+                    bufferSize: 81920,
+                    FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    using (var zip = new ZipArchive(arquivoZip, ZipArchiveMode.Create, leaveOpen: true))
+                    {
+                        var nomesNoZip = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                        foreach (var imagem in imagens)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+
+                            var nome = Path.GetFileName(imagem.NomeOriginal);
+                            if (string.IsNullOrWhiteSpace(nome))
+                                nome = Path.GetFileName(imagem.NomeArquivo);
+
+                            // Evita nomes duplicados e impede que o nome original crie pastas no ZIP.
+                            var nomeBase = Path.GetFileNameWithoutExtension(nome);
+                            var extensao = Path.GetExtension(nome);
+                            var nomeZip = nome;
+                            var contador = 1;
+
+                            while (!nomesNoZip.Add(nomeZip))
+                                nomeZip = $"{nomeBase}-{contador++}{extensao}";
+
+                            var entrada = zip.CreateEntry(nomeZip, CompressionLevel.Fastest);
+                            await using var entradaStream = entrada.Open();
+                            await _r2StorageService.DownloadAsync(imagem.NomeArquivo, entradaStream, cancellationToken);
+                        }
+                    }
+
+                    arquivoZip.Position = 0;
+                    await arquivoZip.CopyToAsync(outputStream, 64 * 1024, cancellationToken);
+                }
+            }
+            finally
+            {
+                if (File.Exists(caminhoZipTemporario))
+                    File.Delete(caminhoZipTemporario);
+            }
         }
     }
 }
