@@ -23,7 +23,7 @@ namespace Galeria.Infrastructure.Repository
         public async Task<Domain.Models.Galeria> ObterGaleriaPorId(int id, Func<IQueryable<Domain.Models.Galeria>, IIncludableQueryable<Domain.Models.Galeria, object>> include = null) =>
             await _repositoryBase.ObterPorId(id, include);
 
-        public async Task<Domain.Models.Galeria> EditarGaleria(Domain.Models.Galeria model) => await _repositoryBase.Editar(model);
+        public async Task<Domain.Models.Galeria> EditarGaleria(Domain.Models.Galeria model) => _repositoryBase.Atualizar(model);
 
         public async Task ExcluirGaleria(Domain.Models.Galeria model) => await _repositoryBase.Deletar(model);
     }

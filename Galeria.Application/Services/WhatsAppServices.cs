@@ -1,64 +1,45 @@
-﻿using Galeria.Application.DTOs;
-using Galeria.Application.Interfaces;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using QRCoder;
-using System;
-using System.Collections.Generic;
+﻿using Galeria.Application.Interfaces;
 using System.Text;
-using WhatsAppDotnet;
+using System.Text.Json;
 
 namespace Galeria.Application.Services
 {
-    public class WhatsAppServices : IWhatsAppServices, IHostedService
+    public class WhatsAppServices : IWhatsAppServices
     {
-        private readonly WhatsAppClient _client;
-        private readonly ILogger<WhatsAppServices> _logger;
-        private readonly TaskCompletionSource _ready =
-            new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public WhatsAppServices(WhatsAppClient client, ILogger<WhatsAppServices> logger)
+        string Url = "http://whatsapp-server.runasp.net";
+        public async Task EnviarMensagem(string app, string telefone, string mensagem)
         {
-            _client = client;
-            _logger = logger;
-        }
+            if (string.IsNullOrWhiteSpace(app))
+                throw new ApplicationException("O app é obrigatório.");
 
-        public async Task SendAsync(string numero, string texto, CancellationToken ct = default)
-        {
-            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
-            await _client.SendMessageAsync($"{numero}@c.us", texto);
-        }
+            var telefoneNormalizado = new string(
+                (telefone ?? string.Empty).Where(char.IsDigit).ToArray());
 
-        public async Task StartAsync(CancellationToken cancellationToken)
-        {
-            _client.QrReceived += (s, e) =>
-        _logger.LogWarning("QR recebido: {Qr}", e.QrCode);
-
-            _client.Authenticated += (s, e) => _logger.LogInformation("Autenticado");
-            _client.AuthenticationFailed += (s, e) => _logger.LogError("Falha na autenticação");
-            _client.Disconnected += (s, e) => _logger.LogWarning("Desconectado");
-
-            _client.Ready += (s, e) =>
+            // Formato: 55 + DDD (2 dígitos) + número local (9 dígitos).
+            // Remove o 9 excedente após o DDD, mantendo o DDI e o DDD.
+            if (telefoneNormalizado.Length == 13 &&
+                telefoneNormalizado.StartsWith("55", StringComparison.Ordinal) &&
+                telefoneNormalizado[4] == '9')
             {
-                _logger.LogInformation("WhatsApp pronto");
-                _ready.TrySetResult();
-            };
-
-            try
-            {
-                _logger.LogInformation("Iniciando InitializeAsync...");
-                await _client.InitializeAsync();
-                _logger.LogInformation("InitializeAsync concluído. Iniciando AuthenticateAsync...");
-                await _client.AuthenticateAsync();
-                _logger.LogInformation("AuthenticateAsync concluído.");
+                telefoneNormalizado = telefoneNormalizado.Remove(4, 1);
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Erro ao iniciar o WhatsApp");
-                throw; // só para debug: a API vai falhar ao subir e mostrar o erro
-            }
-        }
 
-        public async Task StopAsync(CancellationToken ct) => await _client.DestroyAsync();
+            using var client = new HttpClient();
+
+            using StringContent jsonContent = new(JsonSerializer.Serialize(new
+            {
+                phone = telefoneNormalizado,
+                message = mensagem
+            }), Encoding.UTF8, "application/json");
+
+
+
+            using var response = await client.PostAsync($"{Url}/whatsapp/{app}/send", jsonContent);
+            var responseString = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+                throw new ApplicationException(
+                    $"Erro ao enviar mensagem (HTTP {(int)response.StatusCode}).");
+        }
     }
 }

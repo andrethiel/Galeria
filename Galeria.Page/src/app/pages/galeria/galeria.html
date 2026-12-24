@@ -12,6 +12,13 @@
         {{ galleryDescription }}
       </p>
       <button
+        class="mb-8 inline-flex items-center border border-white/70 bg-black/20 px-5 py-3 font-sans text-xs font-semibold uppercase tracking-[.12em] text-white backdrop-blur-sm transition hover:bg-white hover:text-stone-800"
+        type="button"
+        (click)="downloadGallery()"
+      >
+        Baixar imagens
+      </button>
+      <button
         class="h-[42px] w-[42px] cursor-pointer border-0 bg-transparent"
         type="button"
         aria-label="Ver galeria"
@@ -68,7 +75,7 @@
           } @else {
             <h3 class="text-3xl font-normal">Todas</h3>
           }
-          <span class="font-sans text-xs text-stone-500">{{ section.imagens.length }} fotos</span>
+          <span class="font-sans text-xs text-stone-500">{{ section.imagens.length }} fotos carregadas</span>
         </div>
         <div class="grid grid-cols-4 items-start gap-[6px] max-sm:grid-cols-2 max-sm:gap-1">
           @for (photo of section.imagens; track photo.url) {
@@ -88,6 +95,10 @@
           }
         </div>
       </section>
+    }
+    <div #loadMoreTrigger class="h-4" aria-hidden="true"></div>
+    @if (loadingMore()) {
+      <p class="py-8 text-center font-sans text-sm text-stone-500">Carregando mais imagens...</p>
     }
   </section>
 

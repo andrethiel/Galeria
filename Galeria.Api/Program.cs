@@ -5,11 +5,9 @@ using Galeria.Api.Extensions;
 using Galeria.Application.DTOs;
 using Galeria.Application.Interfaces;
 using Galeria.Application.Services;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
-using System.Reflection;
 using System.Threading.RateLimiting;
-using WhatsAppDotnet;
-using WhatsAppDotnet.Utilities;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -43,23 +41,6 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
         config
     );
 });
-
-var options = new WhatsAppClientOptions
-{
-    SessionName = "api_session",
-    SessionPath = "./sessions",
-    QrMaxRetries = 5
-};
-options.PlaywrightOptions.Headless = true;
-
-builder.Services.AddSingleton(options);
-builder.Services.AddSingleton(sp => new WhatsAppClient(sp.GetRequiredService<WhatsAppClientOptions>()));
-
-// Registra a MESMA instância como interface e como hosted service
-builder.Services.AddSingleton<WhatsAppServices>();
-builder.Services.AddSingleton<IWhatsAppServices>(sp => sp.GetRequiredService<WhatsAppServices>());
-builder.Services.AddHostedService(sp => sp.GetRequiredService<WhatsAppServices>());
-
 
 
 builder.Services.AddControllers();
@@ -120,6 +101,19 @@ else
     app.UseHsts();
 }
 
+if (!Directory.Exists(Path.Combine(Directory.GetCurrentDirectory().Replace("wwwroot", ""), "Imagens")))
+{
+    Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory().Replace("wwwroot", ""), "Imagens"));
+}
+
+app.UseStaticFiles(
+
+    new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory().Replace("wwwroot", ""), "Imagens")),
+        RequestPath = "/Imagens"
+    });
+
 app.UseCustomExceptionMiddleware();
 app.UseHttpsRedirection();
 app.UseRouting();
@@ -127,5 +121,7 @@ app.UseCors("AllowFrontend");
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers().RequireRateLimiting("api");
+
+app.UseRequestLocalization("pt-BR");
 
 app.Run();

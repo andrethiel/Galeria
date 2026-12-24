@@ -66,6 +66,11 @@ artifacts/
 # ASP.NET Scaffolding
 ScaffoldingReadMe.txt
 
+# WhatsApp session credentials and Signal keys
+/Galeria.Api/App_Data/whatsapp_auth/
+# Dawa protocol diagnostics can contain sensitive Signal/session material
+/Galeria.Api/App_Data/nodelog/
+
 # StyleCop
 StyleCopReport.xml
 

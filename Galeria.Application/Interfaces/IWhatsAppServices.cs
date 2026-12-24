@@ -7,6 +7,6 @@ namespace Galeria.Application.Interfaces
 {
     public interface IWhatsAppServices
     {
-        Task SendAsync(string numero, string texto, CancellationToken ct = default);
+        Task EnviarMensagem(string app, string telefone, string mensagem);
     }
 }

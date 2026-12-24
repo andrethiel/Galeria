@@ -72,9 +72,9 @@ namespace Galeria.Api.Controllers
 
         [HttpGet]
         [Route("GaleriaCliente/{senha}/{token}")]
-        public async Task<IActionResult> GaleriaCliente(string senha, string token)
+        public async Task<IActionResult> GaleriaCliente(string senha, string token, [FromQuery] int page = 1, [FromQuery] int pageSize = 30)
         {
-            var galeria = await _galeriaServices.GaleriaCliente(senha, token);
+            var galeria = await _galeriaServices.GaleriaCliente(senha, token, page, pageSize);
             return Ok(BaseResponseFactory.Success(galeria));
         }
 

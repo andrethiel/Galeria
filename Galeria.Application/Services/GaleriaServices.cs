@@ -11,6 +11,7 @@ using Galeria.Domain.Enums;
 using Galeria.Domain.Interfaces;
 using Galeria.Domain.Models;
 using LinqKit;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -25,8 +26,13 @@ namespace Galeria.Application.Services
 {
     public class GaleriaServices(
         IGaleriaRepository _galeriaRepository,
+        IGaleriaImagemRepository _galeriaImagemRepository,
         IOptions<CloudflareR2Settings> settings,
-        IR2StorageService _r2StorageService, IConfiguracaoEmailServices _configuracaoEmailServices) : IGaleriaServices
+        IR2StorageService _r2StorageService,
+        IConfiguracaoEmailServices _configuracaoEmailServices,
+        IWhatsAppServices _whatsAppServices, 
+        IHttpContextAccessor _httpContextAccessor,
+        IUnitOfWork _unitOfWork) : IGaleriaServices
     {
         public async Task<GaleriaResponse> CadastroGaleria(GaleriaCreateRequest model)
         {
@@ -70,16 +76,30 @@ namespace Galeria.Application.Services
             if (galeria.Slug == null)
                 throw new ServicesException("Galeria sem nome");
 
-            if (galeria.Status == StatusGaleria.Publicada)
-                throw new ServicesException("Galeria já publicada");
+            await _unitOfWork.BeginTransactionAsync();
 
             galeria.PublicarGaleria(idGaleria);
 
-            var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
+            try
+            {
+                var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
+                await _unitOfWork.SaveChangesAsync();
 
-            await _configuracaoEmailServices.EnviarEmailGaleiraPronta(galeria.Cliente.Email, $"https://www.studiolizandrathiel.com.br/{galeria.SenhaHash}/{galeria.Token}");
+                var link = $"https://www.studiolizandrathiel.com.br/{galeria.SenhaHash}/{galeria.Token}";
 
-            return MapResponse(galeriaEntity);
+                await _whatsAppServices.EnviarMensagem("galeria", galeria.Cliente.Telefone, MontarMensagem(galeria.Cliente.Nome, link));
+
+                await _configuracaoEmailServices.EnviarEmailGaleiraPronta(galeria.Cliente.Email, link);
+
+                await _unitOfWork.CommitTransactionAsync();
+
+                return MapResponse(galeriaEntity);
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
         }
 
         public async Task<PaginacaoResponse<GaleriaResponse>> ListarGalerias(int page, int pageSize)
@@ -147,7 +167,8 @@ namespace Galeria.Application.Services
             imagemPrincipal ??= secoes?
                 .SelectMany(secao => secao.GaleriaImagem ?? new List<GaleriaImagem>())
                 .FirstOrDefault();
-            if (imagemPrincipal is null) {
+            if (imagemPrincipal is null)
+            {
                 return string.Empty;
             }
 
@@ -173,7 +194,10 @@ namespace Galeria.Application.Services
             await _galeriaRepository.ExcluirGaleria(galeria);
 
             foreach (var arquivo in arquivos)
+            {
                 await _r2StorageService.DeleteAsync(arquivo);
+                ArquivoImagem.DeletaArquivo(arquivo);
+            }
         }
 
         public async Task<PaginacaoResponse<GaleriaResponse>> FiltrarGalerias(GaleriaRequest model)
@@ -204,31 +228,47 @@ namespace Galeria.Application.Services
             };
         }
 
-        public async Task<GaleriaCliente> GaleriaCliente(string senha, string token)
+        public async Task<GaleriaCliente> GaleriaCliente(string senha, string token, int page = 1, int pageSize = 30)
         {
-            var galerias = await _galeriaRepository.FiltrarGalerias(x => x.SenhaHash == senha && x.Token == token && x.Status == StatusGaleria.Publicada, y => y.Include(x => x.GaleriaSecao).ThenInclude(x => x.GaleriaImagem));
+            page = Math.Max(page, 1);
+            pageSize = Math.Clamp(pageSize, 1, 30);
+            var galerias = await _galeriaRepository.FiltrarGalerias(x => x.SenhaHash == senha && x.Token == token && x.Status == StatusGaleria.Publicada, y => y.Include(x => x.GaleriaSecao));
 
             if (!galerias.Any())
                 throw new ServicesException("Galeria não encontrada");
 
-            return galerias.Select(x => new GaleriaCliente
+            var galeria = galerias.First();
+            var secoes = galeria.GaleriaSecao ?? new List<GaleriaSecao>();
+            var secaoIds = secoes.Select(secao => secao.Id).ToList();
+            var totalImagens = await _galeriaImagemRepository.ContarPorSecoes(secaoIds);
+            var imagens = await _galeriaImagemRepository.ListarPorSecoes(secaoIds, (page - 1) * pageSize, pageSize);
+            var imagensPorSecao = imagens.GroupBy(imagem => imagem.GaleriaSecaoId).ToDictionary(x => x.Key, x => x.ToList());
+            var imagemPrincipal = await _galeriaImagemRepository.ObterPrincipalOuPrimeiraPorGaleria(galeria.Id);
+
+            return new GaleriaCliente
             {
-                ImagemPrincipal = ImagemPrincipal(x.GaleriaSecao),
-                Secoes = x.GaleriaSecao?.Select(secao => new GaleriaClienteSecaoResponse
+                Id = galeria.Id,
+                ImagemPrincipal = imagemPrincipal is null ? string.Empty : ArquivoImagem.FormataURLR2(imagemPrincipal.NomeArquivo, settings.Value.URLApi),
+                TotalImagens = totalImagens,
+                Pagina = page,
+                TamanhoPagina = pageSize,
+                TemMais = page * pageSize < totalImagens,
+                Secoes = secoes.Select(secao => new GaleriaClienteSecaoResponse
                 {
                     Nome = secao.Nome,
-                    Imagens = secao.GaleriaImagem?.Select(imagem => new GaleriaClienteImagemResponse
-                    {
-                        Url = ArquivoImagem.FormataURLR2(imagem.NomeArquivo, settings.Value.URLApi)
-                    }).ToList() ?? new List<GaleriaClienteImagemResponse>()
-                }).ToList() ?? new List<GaleriaClienteSecaoResponse>()
-            }).FirstOrDefault();
+                    Imagens = imagensPorSecao.GetValueOrDefault(secao.Id, new List<GaleriaImagem>())
+                        .Select(imagem => new GaleriaClienteImagemResponse
+                        {
+                            Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor)
+                        }).ToList()
+                }).ToList()
+            };
         }
         public async Task GerarZipGaleria(string senha, string token, int idGaleria, Stream outputStream, CancellationToken cancellationToken)
         {
             var galerias = await _galeriaRepository.FiltrarGalerias(x => x.Id == idGaleria &&
-            x.SenhaHash == senha && 
-            x.Token == token, 
+            x.SenhaHash == senha &&
+            x.Token == token,
             y => y.Include(x => x.GaleriaSecao).ThenInclude(x => x.GaleriaImagem));
 
             if (!galerias.Any())
@@ -287,6 +327,21 @@ namespace Galeria.Application.Services
                 if (File.Exists(caminhoZipTemporario))
                     File.Delete(caminhoZipTemporario);
             }
+        }
+
+        private string MontarMensagem(string nome, string link)
+        {
+            return $"""
+        Olá, {nome}! Tudo bem? 😊
+
+        Temos uma ótima notícia! Sua galeria de fotos já está publicada e disponível para visualização! 📸
+
+        Agora você pode acessar o link e conferir todos os registros desse momento especial.
+
+        Esperamos que goste de cada detalhe e aproveite para reviver essas lindas lembranças! ❤️
+
+        🔗 Acesse sua galeria: {link}
+        """;
         }
     }
 }

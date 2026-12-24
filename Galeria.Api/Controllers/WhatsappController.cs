@@ -1,18 +1,21 @@
 ﻿using Galeria.Api.Controllers.Response;
+using Galeria.Application.DTOs.Request;
 using Galeria.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Galeria.Api.Controllers
 {
     [ApiController]
+    [Route("Whatsapp")]
     public class WhatsappController(IWhatsAppServices _whatsAppServices) : ControllerBase
     {
-        [HttpGet]
-        [Route("/Whatsapp")]
-        public IActionResult Whatsapp()
+
+        [HttpPost("send")]
+        public async Task<IActionResult> SendMessage(
+            [FromBody] WhatsAppSendRequest request,
+            CancellationToken cancellationToken)
         {
-            var response = _whatsAppServices.SendAsync("5541999143949", "Olá, como você está?");
-            return Ok(BaseResponseFactory.Success(response));
+            return Ok();
         }
     }
 }

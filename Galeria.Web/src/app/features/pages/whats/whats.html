@@ -1,2 +1,42 @@
-<p>whats works!</p>
-<img *ngIf="whatsResponse.qrCode" [src]="whatsResponse.qrCode" alt="QR Code WhatsApp" />
+<section class="flex min-h-[calc(100vh-8rem)] items-center justify-center px-4 py-10">
+  <div class="flex w-full max-w-md flex-col items-center text-center">
+    <ng-container *ngIf="!whatsResponse.conectado; else conectado">
+      <h1 class="m-0 text-3xl font-light tracking-[-0.04em] text-primary sm:text-4xl">
+        Conexão com WhatsApp
+      </h1>
+
+      <div
+        *ngIf="whatsResponse.qrCode; else aguardandoQrCode"
+        class="mt-8 flex flex-col items-center gap-4"
+        aria-live="polite"
+      >
+        <img
+          [src]="whatsResponse.qrCode"
+          alt="QR Code para conectar o WhatsApp"
+          class="h-auto w-64 rounded bg-white p-3 shadow-sm"
+        />
+        <p class="m-0 text-sm text-neutral-600">
+          Aguardando a leitura do QR Code pelo WhatsApp em Aparelhos conectados.
+        </p>
+      </div>
+
+      <ng-template #aguardandoQrCode>
+        <p class="mt-8 m-0 text-sm text-neutral-600" aria-live="polite">
+          Aguardando o QR Code para conexão...
+        </p>
+      </ng-template>
+    </ng-container>
+
+    <ng-template #conectado>
+      <p class="m-0 text-lg text-neutral-700">WhatsApp conectado.</p>
+      <button
+        type="button"
+        (click)="desconectar()"
+        class="mt-5 rounded bg-primary px-5 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--hover-primary)]"
+      >
+        Desconectar
+      </button>
+      <p *ngIf="feedback" class="mt-4 m-0 text-sm text-neutral-600">{{ feedback }}</p>
+    </ng-template>
+  </div>
+</section>

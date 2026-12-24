@@ -7,7 +7,7 @@ namespace Galeria.Application.DTOs
     public class WhatsAppConnectionStatus
     {
         public bool Conectado { get; set; }
-        public string QrCode { get; set; }
-        public string Status { get; set; } = "Desconectado";
+        public string QrCode { get; set; } = string.Empty;
+        public string Status { get; set; } = "Iniciando";
     }
 }

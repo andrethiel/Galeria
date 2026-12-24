@@ -17,7 +17,7 @@ namespace Galeria.Application.Interfaces
         Task<GaleriaResponse> ObterGaleria(int id);
         Task ExcluirGaleria(int id);
         Task<GaleriaResponse> GaleriaPublicar(int idGaleria);
-        Task<GaleriaCliente> GaleriaCliente(string senha, string token);
+        Task<GaleriaCliente> GaleriaCliente(string senha, string token, int page = 1, int pageSize = 30);
         Task GerarZipGaleria(string senha, string token, int idGaleria, Stream outputStream, CancellationToken cancellationToken);
     }
 }

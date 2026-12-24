@@ -66,7 +66,7 @@ export class Dashboard implements OnInit {
     this.clienteForm = this.fb.group<FormModel<ClienteCreateRequest>>({
       nome: this.fb.control<string | null>(null, Validators.required),
       email: this.fb.control<string | null>(null, [Validators.required, Validators.email]),
-      telefone: this.fb.control<string | null>(null),
+      telefone: this.fb.control<string | null>(null, Validators.required),
       tipoEnsaio: this.fb.control<number | null>(null, Validators.required),
       reaproveitar: this.fb.control<boolean | null>(null),
     });

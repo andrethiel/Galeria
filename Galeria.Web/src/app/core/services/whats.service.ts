@@ -7,11 +7,16 @@ import { WhatsResponse } from '../models/response/WhatsResponse';
   providedIn: 'root',
 })
 export class WhatsService {
-  private readonly api = environment.apiUrl;
+  private readonly api = 'http://whatsapp-server.runasp.net';
+  private readonly app = 'galeria';
 
   constructor(private readonly http: HttpService) {}
 
-  obterCodigo() {
-    return this.http.get<WhatsResponse>(`${this.api}/Whatsapp`);
+  obterStatus() {
+    return this.http.get<WhatsResponse>(`${this.api}/Whatsapp/${this.app}/qr`);
+  }
+
+  desconectar() {
+    return this.http.delete(`${this.api}/Whatsapp/${this.app}`);
   }
 }

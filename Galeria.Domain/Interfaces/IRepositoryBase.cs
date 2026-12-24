@@ -13,6 +13,7 @@ namespace Galeria.Domain.Interfaces
         TEntity Adicionar(TEntity model);
         Task<List<TEntity>> InserirRange(List<TEntity> model);
         Task<TEntity?> Editar(TEntity model);
+        TEntity Atualizar(TEntity model);
         Task<TEntity?> Deletar(TEntity model);
         void Remover(TEntity model);
         Task<List<TEntity>> Listar(Func<IQueryable<TEntity>, IIncludableQueryable<TEntity, object>> include = null, int page = 0, int pageSize = 0);

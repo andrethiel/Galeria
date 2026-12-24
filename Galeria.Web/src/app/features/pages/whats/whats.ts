@@ -1,8 +1,7 @@
 import { ResponseHandlerService } from './../../../core/services/response-handler.service';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { WhatsService } from '../../../core/services/whats.service';
 import { WhatsResponse } from '../../../core/models/response/WhatsResponse';
-import QRCode from 'qrcode';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -10,19 +9,71 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   templateUrl: './whats.html',
 })
-export class WhatsComponent implements OnInit {
-  whatsResponse!: WhatsResponse;
+export class WhatsComponent implements OnInit, OnDestroy {
+  whatsResponse: WhatsResponse = {
+    conectado: false,
+    status: 'Iniciando',
+    qrCode: '',
+  };
+  feedback = '';
+
   whatsService = inject(WhatsService);
   responseHandler = inject(ResponseHandlerService);
 
-  ngOnInit() {
-    this.whatsService.obterCodigo().subscribe({
+  private pollTimer: ReturnType<typeof setTimeout> | undefined;
+  private destroyed = false;
+
+  ngOnInit(): void {
+    this.consultarStatus();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    if (this.pollTimer !== undefined) {
+      clearTimeout(this.pollTimer);
+    }
+  }
+
+  private consultarStatus(): void {
+    this.whatsService.obterStatus().subscribe({
       next: (response) => {
-        this.responseHandler.handle(response, (data) => {
+        if (this.destroyed) {
+          return;
+        }
+
+        const sucesso = this.responseHandler.handle(response, (data) => {
           this.whatsResponse = data;
         });
+
+        if (
+          sucesso &&
+          !this.whatsResponse.conectado &&
+          this.whatsResponse.status === 'disconnected'
+        ) {
+          this.pollTimer = setTimeout(() => this.consultarStatus(), 2000);
+        }
       },
-      error: (error) => this.responseHandler.handleErro(error),
+      error: (error) => {
+        console.error('Erro ao consultar status do WhatsApp:', error);
+        if (!this.destroyed) {
+          this.responseHandler.handleErro(error);
+        }
+      },
+    });
+  }
+
+  desconectar(): void {
+    this.whatsService.desconectar().subscribe({
+      next: (response) => {
+        this.responseHandler.handle(response, () => {
+          this.feedback = 'Desconectado com sucesso.';
+          this.consultarStatus();
+        });
+      },
+      error: (error) => {
+        console.error('Erro ao desconectar do WhatsApp:', error);
+        this.responseHandler.handleErro(error);
+      },
     });
   }
 }

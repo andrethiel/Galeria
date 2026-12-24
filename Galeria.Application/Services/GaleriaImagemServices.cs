@@ -21,7 +21,8 @@ namespace Galeria.Application.Services
         IGaleriaRepository galeriaRepository,
         IUnitOfWork unitOfWork,
         IR2StorageService _r2StorageService, 
-        IOptions<CloudflareR2Settings> settings) : IGaleriaImagemServices
+        IOptions<CloudflareR2Settings> settings, 
+        IHttpContextAccessor _httpContextAccessor) : IGaleriaImagemServices
     {
 
         public async Task<GaleriaImagemResponse> Upload(ImagemCreateRequest model)
@@ -54,6 +55,8 @@ namespace Galeria.Application.Services
             {
                 nomeArquivo = await _r2StorageService.UploadAsync(model.Arquivo, galeriaCliente.ClienteId.ToString());
 
+                ArquivoImagem.Imagem(model.Arquivo, nomeArquivo.Key);
+
                 var imagem = GaleriaImagem.Criar(model.GaleriaSecaoId, nomeArquivo.Key, nomeArquivo.NomeOriginal, model.ImagemPrincipal);
 
                 var imagemInserida = galeriaImagemRepository.InserirGaleriaImagem(imagem);
@@ -68,7 +71,7 @@ namespace Galeria.Application.Services
                     GaleriaId = model.GaleriaId,
                     NomeArquivo = imagemInserida.NomeArquivo,
                     GaleriaSecaoId = imagemInserida.GaleriaSecaoId,
-                    Url = ArquivoImagem.FormataURLR2(imagemInserida.NomeArquivo, settings.Value.URLApi),
+                    Url = ArquivoImagem.FormataURL(imagemInserida.NomeArquivo, _httpContextAccessor),
                     ImagemPrincipal = imagemInserida.ImagemPrincipal,
                 };
             }
@@ -76,6 +79,7 @@ namespace Galeria.Application.Services
             {
                 await unitOfWork.RollbackTransactionAsync();
                 await _r2StorageService.DeleteAsync(nomeArquivo.Key);
+                ArquivoImagem.DeletaArquivo(nomeArquivo.Key);
                 throw;
             }
 
@@ -104,7 +108,7 @@ namespace Galeria.Application.Services
                         GaleriaId = galeriaId,
                         GaleriaSecaoId = secao.Id,
                         NomeArquivo = imagem.NomeArquivo,
-                        Url = ArquivoImagem.FormataURLR2(imagem.NomeArquivo, settings.Value.URLApi),
+                        Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor),
                         ImagemPrincipal = imagem.ImagemPrincipal,
                     })
                     .ToList(),
@@ -136,6 +140,7 @@ namespace Galeria.Application.Services
             }
 
             await _r2StorageService.DeleteAsync(imagem.NomeArquivo);
+            ArquivoImagem.DeletaArquivo(imagem.NomeArquivo);
 
             return MapResponse(imagem, galeriaId);
         }

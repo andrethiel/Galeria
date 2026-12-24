@@ -10,9 +10,13 @@ export class GaleriaService {
   private api = environment.apiUrl;
   constructor(private http: HttpService) {}
 
-  obterGaleria(senha: string, token: string) {
+  obterGaleria(senha: string, token: string, page = 1, pageSize = 30) {
     return this.http.get<GaleriaCliente>(
-      `${this.api}/GaleriaCliente/${encodeURIComponent(senha)}/${encodeURIComponent(token)}`,
+      `${this.api}/GaleriaCliente/${encodeURIComponent(senha)}/${encodeURIComponent(token)}?page=${page}&pageSize=${pageSize}`,
     );
+  }
+
+  urlDownload(senha: string, token: string, idGaleria: number): string {
+    return `${this.api}/Download/${encodeURIComponent(senha)}/${encodeURIComponent(token)}?idGaleria=${idGaleria}`;
   }
 }

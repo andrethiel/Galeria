@@ -25,6 +25,7 @@ export class ResponseHandlerService {
     if (onFail) {
       onFail(response);
     } else {
+      console.warn('Falha na resposta da API:', response);
       this.alert.erro(response.message);
     }
     return false;
