@@ -68,22 +68,25 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
-    {
-        var origins = builder.Configuration
-            .GetSection("Cors:Origins")
-            .GetChildren()
-            .Select(section => section.Value)
-            .OfType<string>()
-            .Where(origin => !string.IsNullOrWhiteSpace(origin))
-            .ToArray();
+        policy
+             .SetIsOriginAllowed(origin =>
+             {
+                 if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                 {
+                     return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+                            uri.Host.EndsWith("studiolizandrathiel.com.br", StringComparison.OrdinalIgnoreCase);
+                 }
+                 return false;
+             })
+             .AllowCredentials()
+             .WithHeaders("Content-Type", "X-Requested-With", "X-CSRF-TOKEN")
+             .WithExposedHeaders("X-CSRF-TOKEN")
+             .WithMethods("GET", "POST", "PUT", "DELETE"));
+});
 
-        if (origins.Length > 0)
-        {
-            policy.WithOrigins(origins);
-        }
-
-        policy.AllowAnyHeader().AllowAnyMethod();
-    });
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
 });
 
 builder.Services.RegisterServices(builder.Configuration);
@@ -98,6 +101,14 @@ if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 }
 else
 {
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        StatusCodeSelector = exception => exception switch
+        {
+            ApplicationException => StatusCodes.Status400BadRequest,
+            _ => StatusCodes.Status500InternalServerError
+        }
+    });
     app.UseHsts();
 }
 
@@ -115,6 +126,7 @@ app.UseStaticFiles(
     });
 
 app.UseCustomExceptionMiddleware();
+app.UseAntiforgery();
 app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors("AllowFrontend");
