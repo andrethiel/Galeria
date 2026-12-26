@@ -9,7 +9,7 @@ namespace Galeria.Application.DTOs.Request
     {
         public int? Id{ get; set; }
         public string NomeCliente { get; set; }
-        public string Slug { get; set; }
+        public string? Slug { get; set; }
         public int Status { get; set; }
         public int? TipoEnsaio { get; set; }
         public DateTime? DataPublicacao { get; set; }

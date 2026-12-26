@@ -5,7 +5,7 @@ namespace Galeria.Application.DTOs.Response
     public class GaleriaCliente
     {
         public int Id { get; set; }
-        public string Slug { get; set; }
+        public string? Slug { get; set; }
         public string ImagemPrincipal { get; set; } = string.Empty;
         public List<GaleriaClienteSecaoResponse> Secoes { get; set; } = new();
         public int TotalImagens { get; set; }

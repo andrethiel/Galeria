@@ -132,68 +132,58 @@
     }
 
     <section class="mt-8 min-h-[calc(100vh-12rem)] rounded bg-white p-6 shadow-sm sm:p-8">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div class="flex items-end gap-4">
-          <div>
-            <span class="block text-xs text-neutral-500">Classificar por</span>
-            <button
-              type="button"
-              class="flex items-center gap-1 border-b border-neutral-300 py-1 text-base text-neutral-600"
+      <div
+        class="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-3 sm:right-6 z-50 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white/95 p-2 shadow-lg backdrop-blur-sm"
+      >
+        @if (selectedIndexes.size > 0) {
+          <span class="px-2 text-sm text-neutral-700">
+            {{ selectedIndexes.size }}
+            {{ selectedIndexes.size === 1 ? 'imagem' : 'imagens' }}
+            selecionada{{ selectedIndexes.size === 1 ? '' : 's' }}
+          </span>
+
+          @if (!isSelectedImagePrincipal()) {
+            <app-button
+              [FullWidth]="false"
+              [Disabled]="selectedIndexes.size !== 1"
+              (click)="imagemPrincipal()"
             >
-              Nome do arquivo
-              <app-icons name="chevron-down" class="size-4" />
-            </button>
-          </div>
+              <app-icons name="image" class="size-4" />
+              <span class="hidden sm:inline">Imagem principal</span>
+            </app-button>
+          }
+
           <button
             type="button"
-            aria-label="Visualização em grade"
-            (click)="viewMode = viewMode === 'grid' ? 'list' : 'grid'"
-            class="grid size-9 place-items-center rounded bg-secondary text-[var(--text-secondary)] hover:bg-[var(--hover-secondary)]"
+            aria-label="Excluir imagens selecionadas"
+            (click)="deleteSelected()"
+            class="grid size-10 place-items-center rounded-lg bg-red-50 text-red-600 transition hover:bg-red-100"
           >
-            <app-icons [name]="viewMode === 'grid' ? 'layout-grid' : 'list'" class="size-5" />
+            <app-icons name="trash-2" class="size-5" />
           </button>
-        </div>
-        <div class="flex items-center gap-4">
-          @if (selectedIndexes.size > 0) {
-            <span class="text-sm text-neutral-700">
-              {{ selectedIndexes.size }}
-              {{ selectedIndexes.size === 1 ? 'imagem' : 'imagens' }} selecionada{{
-                selectedIndexes.size === 1 ? '' : 's'
-              }}
-            </span>
-            @if (!isSelectedImagePrincipal()) {
-              <app-button [Disabled]="selectedIndexes.size !== 1" (click)="imagemPrincipal()">
-                Imagem principal
-              </app-button>
-            }
-            <button
-              type="button"
-              aria-label="Excluir imagens selecionadas"
-              (click)="deleteSelected()"
-              class="grid size-9 place-items-center rounded bg-secondary text-[var(--text-secondary)] hover:bg-red-100 hover:text-red-600"
-            >
-              <app-icons name="trash-2" class="size-5" />
-            </button>
-          } @else {
-            <span class="text-sm text-neutral-600"
-              >{{ selectedFiles.length }}
-              {{ selectedFiles.length === 1 ? 'imagem' : 'imagens' }}</span
-            >
-          }
-          <label
-            class="flex cursor-pointer items-center gap-2 rounded bg-secondary px-4 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--hover-secondary)]"
-          >
-            <input
-              type="file"
-              accept="image/jpeg,.jpg,.jpeg"
-              multiple
-              class="sr-only"
-              (change)="addFiles($event)"
-            />
-            <app-icons name="plus" class="size-4" />
-            Adicionar Imagens
-          </label>
-        </div>
+        } @else {
+          <span class="px-2 text-sm text-neutral-600">
+            {{ selectedFiles.length }}
+            {{ selectedFiles.length === 1 ? 'imagem' : 'imagens' }}
+          </span>
+        }
+
+        <label
+          class="flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--hover-primary)]"
+        >
+          <input
+            type="file"
+            accept="image/jpeg,.jpg,.jpeg"
+            multiple
+            class="sr-only"
+            (change)="addFiles($event)"
+          />
+
+          <app-icons name="plus" class="size-5" />
+
+          <span class="hidden sm:inline">Adicionar imagens</span>
+          <span class="sm:hidden">Adicionar</span>
+        </label>
       </div>
 
       @if (uploadingImages) {

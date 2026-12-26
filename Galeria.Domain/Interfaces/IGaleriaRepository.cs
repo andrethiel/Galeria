@@ -11,6 +11,7 @@ namespace Galeria.Domain.Interfaces
     {
         Task<Models.Galeria> CadastroGaleria(Models.Galeria model);
         Task<Models.Galeria> EditarGaleria(Models.Galeria model);
+        Task<Models.Galeria> AtualizarGaleria(Models.Galeria model);
         Task ExcluirGaleria(Models.Galeria model);
         Models.Galeria AdicionarGaleria(Models.Galeria model);
         Task<Domain.Models.Galeria> ObterGaleriaPorId(int id, Func<IQueryable<Domain.Models.Galeria>, IIncludableQueryable<Domain.Models.Galeria, object>> include = null);

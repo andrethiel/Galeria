@@ -8,7 +8,7 @@ namespace Galeria.Application.DTOs.Request.Create
     public class GaleriaCreateRequest
     {
         public int ClienteId { get; set; }
-        public string Slug { get; set; }
+        public string? Slug { get; set; }
         public StatusGaleria Status { get; set; } = StatusGaleria.Rascunho;
         public string SenhaHash { get; set; }
         public string Token { get; set; }

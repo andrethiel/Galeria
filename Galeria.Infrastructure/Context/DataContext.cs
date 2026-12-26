@@ -26,6 +26,10 @@ namespace Galeria.Infrastructure.Context
                 .HasConversion<byte>();
 
             modelBuilder.Entity<Domain.Models.Galeria>()
+                .Property(x => x.Slug)
+                .IsRequired(false);
+
+            modelBuilder.Entity<Domain.Models.Galeria>()
                 .HasOne(x => x.Cliente)
                 .WithOne(x => x.Galeria)
                 .HasForeignKey<Domain.Models.Galeria>(x => x.ClienteId)

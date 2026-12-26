@@ -8,10 +8,11 @@ namespace Galeria.Domain.Models
     public class Galeria : Base
     {
         public int ClienteId { get; private set; }
-        public string Slug { get; private set; } = string.Empty;
+        public string? Slug { get; private set; } = string.Empty;
         public StatusGaleria Status { get; private set; }
         public string SenhaHash { get; private set; } = string.Empty;
         public string Token { get; private set; } = string.Empty;
+        public bool Notificado { get; private set; } = false;
         public DateTime? DataPublicacao { get; private set; }
         public DateTime? DataExpiracao { get; private set; }
         public List<GaleriaSecao> GaleriaSecao { get; set; }
@@ -21,30 +22,21 @@ namespace Galeria.Domain.Models
         {
         }
 
-        private Galeria(
-            int clienteId,
-            string slug,
-            StatusGaleria status,
-            string senhaHash,
-            string token,
-            DateTime? dataPublicacao,
-            DateTime? dataExpiracao)
-        {
-            Guid = Guid.NewGuid();
-            DataCriacao = DateTime.Now;
-            AtualizarDados(clienteId, slug, status, dataPublicacao, dataExpiracao);
-        }
-
         public static Galeria Criar(
             int clienteId,
-            string slug,
+            string? slug,
             StatusGaleria status,
             string senhaHash,
-            string token,
-            DateTime? dataPublicacao,
-            DateTime? dataExpiracao)
+            string token)
         {
-            return new Galeria(clienteId, slug, status, senhaHash, token, dataPublicacao, dataExpiracao);
+            return new Galeria()
+            {
+                ClienteId = clienteId,
+                Slug = slug,
+                Status = status,
+                SenhaHash = senhaHash,
+                Token = token,
+            };
         }
 
         public void Atualizar(
@@ -62,11 +54,12 @@ namespace Galeria.Domain.Models
         {
             Id = id;
             Status = StatusGaleria.Publicada;
+            Notificado = true;
         }
 
         private void AtualizarDados(
             int clienteId,
-            string slug,
+            string? slug,
             StatusGaleria status,
             DateTime? dataPublicacao,
             DateTime? dataExpiracao)

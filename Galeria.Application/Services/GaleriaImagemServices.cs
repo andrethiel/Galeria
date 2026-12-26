@@ -11,6 +11,7 @@ using Galeria.Domain.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Galeria.Application.Services
@@ -22,7 +23,8 @@ namespace Galeria.Application.Services
         IUnitOfWork unitOfWork,
         IR2StorageService _r2StorageService, 
         IOptions<CloudflareR2Settings> settings, 
-        IHttpContextAccessor _httpContextAccessor) : IGaleriaImagemServices
+        IHttpContextAccessor _httpContextAccessor,
+        IHostEnvironment _environment) : IGaleriaImagemServices
     {
 
         public async Task<GaleriaImagemResponse> Upload(ImagemCreateRequest model)
@@ -71,7 +73,7 @@ namespace Galeria.Application.Services
                     GaleriaId = model.GaleriaId,
                     NomeArquivo = imagemInserida.NomeArquivo,
                     GaleriaSecaoId = imagemInserida.GaleriaSecaoId,
-                    Url = ArquivoImagem.FormataURL(imagemInserida.NomeArquivo, _httpContextAccessor),
+                    Url = ArquivoImagem.FormataURL(imagemInserida.NomeArquivo, _httpContextAccessor, _environment),
                     ImagemPrincipal = imagemInserida.ImagemPrincipal,
                 };
             }
@@ -108,7 +110,7 @@ namespace Galeria.Application.Services
                         GaleriaId = galeriaId,
                         GaleriaSecaoId = secao.Id,
                         NomeArquivo = imagem.NomeArquivo,
-                        Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor),
+                        Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor, _environment),
                         ImagemPrincipal = imagem.ImagemPrincipal,
                     })
                     .ToList(),

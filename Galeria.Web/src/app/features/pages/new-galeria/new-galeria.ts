@@ -367,6 +367,7 @@ export class NewGaleria implements OnInit {
 
     if (galeria.slug == null && galeria.dataPublicacao == null && galeria.dataExpiracao == null) {
       this.settingsOpen = true;
+      return;
     }
 
     this.galeriaService.publicarGaleria(galeria.id).subscribe({
@@ -622,11 +623,11 @@ export class NewGaleria implements OnInit {
           return;
         }
 
-         this.adicionarImagemAprovada(
-           arquivo,
-           response.data.id,
-           response.data.imagemPrincipal === true,
-         );
+        this.adicionarImagemAprovada(
+          arquivo,
+          response.data.id,
+          response.data.imagemPrincipal === true,
+        );
         this.imagemStates.atualizar(response.data);
         this.changeDetector.markForCheck();
 

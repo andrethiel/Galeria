@@ -10,7 +10,7 @@ namespace Galeria.Application.DTOs.Response
         public int Id { get; set; }
         public Guid Guid { get; set; }
         public int ClienteId { get; set; }
-        public string Slug { get; set; }
+        public string? Slug { get; set; }
         public StatusGaleria Status { get; set; }
         public DateTime? DataPublicacao { get; set; }
         public DateTime? DataExpiracao { get; set; }

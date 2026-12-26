@@ -67,9 +67,7 @@ namespace Galeria.Application.Services
                     null,
                     StatusGaleria.Rascunho,
                     GeradorSeguranca.GerarSenha(),
-                    GeradorSeguranca.GerarToken(),
-                    null,
-                    null);
+                    GeradorSeguranca.GerarToken());
 
                 var galeriaModel = _galeriaRepository.AdicionarGaleria(galeria);
                 await _unitOfWork.SaveChangesAsync();

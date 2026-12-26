@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using SkiaSharp;
+using Microsoft.Extensions.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -55,17 +56,20 @@ namespace Galeria.Application.Utils
             }
         }
 
-        public static string FormataURL(string imagem, IHttpContextAccessor _httpContextAccessor)
+        public static string FormataURL(string imagem, IHttpContextAccessor httpContextAccessor, IHostEnvironment environment)
         {
             if (string.IsNullOrEmpty(imagem))
             {
                 return string.Empty;
             }
 
-            var request = _httpContextAccessor.HttpContext.Request;
+            var request = httpContextAccessor.HttpContext?.Request;
+            var baseUrl = environment.IsDevelopment() && request is not null
+                ? $"{request.Scheme}://{request.Host}"
+                : "https://studiolizandra.runasp.net";
 
             //return string.Format("{0}://{1}/Imagens/{2}", request.Scheme, request.Host, imagem.Replace(".jpg", ".webp"));
-            return string.Format("https://studiolizandra.runasp.net/Imagens/{0}", imagem.Replace(".jpg", ".webp"));
+            return $"{baseUrl}/Imagens/{imagem.Replace(".jpg", ".webp")}";
         }
 
         public static string RemoveURL(string imagem)

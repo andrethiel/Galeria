@@ -13,6 +13,9 @@ using Galeria.Domain.Models;
 using LinqKit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System;
@@ -32,7 +35,10 @@ namespace Galeria.Application.Services
         IConfiguracaoEmailServices _configuracaoEmailServices,
         IWhatsAppServices _whatsAppServices, 
         IHttpContextAccessor _httpContextAccessor,
-        IUnitOfWork _unitOfWork) : IGaleriaServices
+        IUnitOfWork _unitOfWork,
+        IServiceScopeFactory _serviceScopeFactory,
+        ILogger<GaleriaServices> _logger,
+        IHostEnvironment _environment) : IGaleriaServices
     {
         public async Task<GaleriaResponse> CadastroGaleria(GaleriaCreateRequest model)
         {
@@ -43,7 +49,7 @@ namespace Galeria.Application.Services
                 throw new ServicesException("Cliente já possui uma galeria publicada.");
             }
 
-            var galeriaModel = Domain.Models.Galeria.Criar(model.ClienteId, null, model.Status, null, null, null, null);
+            var galeriaModel = Domain.Models.Galeria.Criar(model.ClienteId, null, model.Status, null, null);
 
             var insertedGaleria = await _galeriaRepository.CadastroGaleria(galeriaModel);
             return MapResponse(insertedGaleria);
@@ -59,7 +65,7 @@ namespace Galeria.Application.Services
             if (galeria.Status == StatusGaleria.Publicada)
                 throw new ServicesException("Galeria já publicada");
 
-            galeria.Atualizar(galeria.ClienteId, SlugHelper.Gerar($"{galeria.Cliente.Nome}-{galeria.Cliente.TipoEnsaio.ToString()}"), galeria.Status, Convert.ToDateTime(model.DataPublicacao), Convert.ToDateTime(model.DataExpiracao));
+            galeria.Atualizar(galeria.ClienteId, SlugHelper.Gerar(model.Slug), galeria.Status, Convert.ToDateTime(model.DataPublicacao), Convert.ToDateTime(model.DataExpiracao));
 
             var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
 
@@ -78,19 +84,20 @@ namespace Galeria.Application.Services
 
             await _unitOfWork.BeginTransactionAsync();
 
-            galeria.PublicarGaleria(idGaleria);
-
             try
             {
-                var galeriaEntity = await _galeriaRepository.EditarGaleria(galeria);
+                if(!galeria.Notificado)
+                {
+                    var link = $"https://www.studiolizandrathiel.com.br/{galeria.SenhaHash}/{galeria.Token}";
+
+                    await _whatsAppServices.EnviarMensagem("galeria", galeria.Cliente.Telefone, MontarMensagem(galeria.Cliente.Nome, link));
+
+                    await _configuracaoEmailServices.EnviarEmailGaleiraPronta(galeria.Cliente.Email, link);
+                }
+
+                galeria.PublicarGaleria(idGaleria);
+                var galeriaEntity = await _galeriaRepository.AtualizarGaleria(galeria);
                 await _unitOfWork.SaveChangesAsync();
-
-                var link = $"https://www.studiolizandrathiel.com.br/{galeria.SenhaHash}/{galeria.Token}";
-
-                await _whatsAppServices.EnviarMensagem("galeria", galeria.Cliente.Telefone, MontarMensagem(galeria.Cliente.Nome, link));
-
-                await _configuracaoEmailServices.EnviarEmailGaleiraPronta(galeria.Cliente.Email, link);
-
                 await _unitOfWork.CommitTransactionAsync();
 
                 return MapResponse(galeriaEntity);
@@ -193,11 +200,26 @@ namespace Galeria.Application.Services
 
             await _galeriaRepository.ExcluirGaleria(galeria);
 
-            foreach (var arquivo in arquivos)
+            // A exclusão da galeria já foi concluída. A limpeza dos arquivos pode
+            // continuar em segundo plano para que a requisição não bloqueie a tela.
+            _ = Task.Run(async () =>
             {
-                await _r2StorageService.DeleteAsync(arquivo);
-                ArquivoImagem.DeletaArquivo(arquivo);
-            }
+                try
+                {
+                    using var scope = _serviceScopeFactory.CreateScope();
+                    var storageService = scope.ServiceProvider.GetRequiredService<IR2StorageService>();
+
+                    foreach (var arquivo in arquivos)
+                    {
+                        await storageService.DeleteAsync(arquivo);
+                        ArquivoImagem.DeletaArquivo(arquivo);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    _logger.LogError(exception, "Erro ao excluir os arquivos da galeria {GaleriaId}", id);
+                }
+            });
         }
 
         public async Task<PaginacaoResponse<GaleriaResponse>> FiltrarGalerias(GaleriaRequest model)
@@ -259,7 +281,7 @@ namespace Galeria.Application.Services
                     Imagens = imagensPorSecao.GetValueOrDefault(secao.Id, new List<GaleriaImagem>())
                         .Select(imagem => new GaleriaClienteImagemResponse
                         {
-                            Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor)
+                            Url = ArquivoImagem.FormataURL(imagem.NomeArquivo, _httpContextAccessor, _environment)
                         }).ToList()
                 }).ToList()
             };
