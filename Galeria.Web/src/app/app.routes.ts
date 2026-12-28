@@ -1,8 +1,15 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/services/auth.guard';
 
 export const routes: Routes = [
   {
+    path: 'login',
+    title: 'Login',
+    loadComponent: () => import('./features/pages/login').then((m) => m.Login),
+  },
+  {
     path: '',
+    canActivate: [authGuard],
     loadComponent: () => import('./layouts/home-layout/home-layout').then((m) => m.HomeLayout),
     children: [
       {

@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Galeria.Application\Galeria.Application.csproj" />
     <ProjectReference Include="..\Galeria.Domain\Galeria.Domain.csproj" />
     <ProjectReference Include="..\Galeria.Infrastructure\Galeria.Infrastructure.csproj" />
+    <ProjectReference Include="..\Galeria.Identity\Galeria.Identity.csproj" />
   </ItemGroup>
 
 </Project>

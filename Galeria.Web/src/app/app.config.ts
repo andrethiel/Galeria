@@ -6,6 +6,7 @@ import { provideSweetAlert2 } from '@sweetalert2/ngx-sweetalert2';
 import { icons, provideLucideIcons } from '@lucide/angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { loadingInterceptor } from './core/interceptors/loading-interceptor';
+import { authInterceptor } from './core/interceptors/auth-interceptor';
 import { provideEnvironmentNgxMask } from 'ngx-mask';
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
@@ -17,7 +18,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([loadingInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, loadingInterceptor])),
     provideEnvironmentNgxMask(),
     provideFlatpickrDefaults(),
     provideSweetAlert2({

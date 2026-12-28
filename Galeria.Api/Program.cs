@@ -5,6 +5,10 @@ using Galeria.Api.Extensions;
 using Galeria.Application.DTOs;
 using Galeria.Application.Interfaces;
 using Galeria.Application.Services;
+using Galeria.Identity.Options;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using System.Threading.RateLimiting;
@@ -51,6 +55,36 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddMemoryCache();
 builder.Services.AddAuthorization();
 
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
+    ?? throw new InvalidOperationException("A configuração Jwt não foi encontrada.");
+if (Encoding.UTF8.GetByteCount(jwtOptions.Key) < 32)
+    throw new InvalidOperationException("Jwt:Key deve ter pelo menos 32 bytes.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Key)),
+            ValidateIssuer = !string.IsNullOrWhiteSpace(jwtOptions.Issuer),
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = !string.IsNullOrWhiteSpace(jwtOptions.Audience),
+            ValidAudience = jwtOptions.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (string.IsNullOrEmpty(context.Token))
+                    context.Token = context.Request.Cookies["galeria_access_token"];
+                return Task.CompletedTask;
+            }
+        };
+    });
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -79,7 +113,7 @@ builder.Services.AddCors(options =>
                  return false;
              })
              .AllowCredentials()
-             .WithHeaders("Content-Type", "X-Requested-With", "X-CSRF-TOKEN")
+             .WithHeaders("Content-Type", "Authorization", "X-Requested-With", "X-CSRF-TOKEN")
              .WithExposedHeaders("X-CSRF-TOKEN")
              .WithMethods("GET", "POST", "PUT", "DELETE"));
 });
@@ -131,6 +165,7 @@ app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors("AllowFrontend");
 app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers().RequireRateLimiting("api");
 
